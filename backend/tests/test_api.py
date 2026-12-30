@@ -41,6 +41,8 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SyncASGIClient:
     sample_csv = tmp_path / "sample.csv"
     generate_dataset(sample_csv, start_date="2026-06-01", num_days=120, seed=7)
 
+    monkeypatch.setattr(config, "DATABASE_URL", "")
+    monkeypatch.setattr(database, "DATABASE_URL", "")
     monkeypatch.setattr(config, "DB_PATH", db_file)
     monkeypatch.setattr(database, "DB_PATH", db_file)
     monkeypatch.setattr(config, "SAMPLE_DATASET_PATH", sample_csv)

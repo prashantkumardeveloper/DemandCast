@@ -21,6 +21,7 @@ from app.database import (
     get_active_dataset_meta,
     get_recent_activity,
     init_db,
+    is_postgres,
     list_datasets,
     load_active_sales_df,
     log_activity,
@@ -115,6 +116,7 @@ def health_check() -> dict:
     return {
         "status": "ok",
         "service": "DemandCast API",
+        "database": "postgresql" if is_postgres() else "sqlite",
         "prophet_available": PROPHET_AVAILABLE,
         "active_dataset": meta["name"] if meta else None,
     }

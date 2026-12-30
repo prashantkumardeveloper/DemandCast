@@ -16,6 +16,14 @@ SAMPLE_DATASET_PATH = _primary_sample if _primary_sample.exists() else _fallback
 
 ENV = os.getenv("DEMANDCAST_ENV", "development")
 
+_raw_db_url = (
+    os.getenv("DATABASE_URL", "").strip()
+    or os.getenv("POSTGRES_URL", "").strip()
+)
+if _raw_db_url.startswith("postgres://"):
+    _raw_db_url = "postgresql://" + _raw_db_url[len("postgres://"):]
+DATABASE_URL = _raw_db_url
+
 if os.getenv("DEMANDCAST_DB_PATH"):
     DB_PATH = Path(os.environ["DEMANDCAST_DB_PATH"])
 elif os.getenv("VERCEL"):

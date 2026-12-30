@@ -27,7 +27,7 @@
 - **Production Backend API**: [https://demandcast-api.vercel.app](https://demandcast-api.vercel.app)
 - **API Health Check**: [https://demandcast-api.vercel.app/api/health](https://demandcast-api.vercel.app/api/health)
 
-> **Architecture Note**: The React + Vite frontend (`demandcast`) and the Python + FastAPI forecasting engine (`demandcast-api`) are deployed as **two separate Vercel projects** from this monorepo (`frontend/` and `backend/`). On serverless cold starts, the backend automatically initializes the 26,280-row synthetic retail dataset into `/tmp/demandcast.db` (ephemeral per warm instance; see [Production Deployment & Backend Hosting](#vercel-deployment-readiness--backend-hosting) for permanent storage options).
+> **Architecture Note**: The React + Vite frontend (`demandcast`) and the Python + FastAPI forecasting engine (`demandcast-api`) are deployed as **two separate Vercel projects** from this monorepo (`frontend/` and `backend/`), backed by **Neon PostgreSQL** (`demandcast-db` via `DATABASE_URL`) for durable multi-instance persistence of uploaded CSV datasets, snapshots, and activity logs.
 
 ---
 
@@ -255,6 +255,9 @@ Open `http://localhost:5173` in your browser. Vite proxies `/api/*` requests to 
 ### Backend (`backend/.env.example`)
 ```env
 DEMANDCAST_ENV=development
+# Set DATABASE_URL for durable PostgreSQL persistence (Neon Postgres in production)
+# Leave empty locally to use SQLite at DEMANDCAST_DB_PATH
+DATABASE_URL=
 DEMANDCAST_DB_PATH=./demandcast.db
 DEMANDCAST_CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 DEMANDCAST_HOST=0.0.0.0
@@ -311,13 +314,14 @@ npm run build
 
 ## Vercel Deployment Readiness & Backend Hosting
 
-### Production Architecture (Live on Vercel)
+### Production Architecture (Live on Vercel + Neon PostgreSQL)
 - **Frontend (`demandcast`)**: Deployed from `frontend/` using the **Vite** framework preset (`npm run build` -> `dist/`), with `frontend/vercel.json` handling SPA client-side route rewrites and `VITE_API_BASE_URL` pointing to `https://demandcast-api.vercel.app`.
-- **Backend (`demandcast-api`)**: Deployed from `backend/` using Vercel's **FastAPI** Python runtime (`backend/vercel.json`), with `DEMANDCAST_CORS_ORIGINS` restricted to the production frontend origins and `DEMANDCAST_DB_PATH=/tmp/demandcast.db`.
+- **Backend (`demandcast-api`)**: Deployed from `backend/` using Vercel's **FastAPI** Python runtime (`backend/vercel.json`), with `DEMANDCAST_CORS_ORIGINS` restricted to the production frontend origins and `DATABASE_URL` connected to **Neon PostgreSQL**.
+- **Durable Database (`demandcast-db`)**: Managed **Neon PostgreSQL** provisioned via Vercel Marketplace. On startup, `backend/app/database.py` safely initializes the schema (`datasets`, `sales_records`, `activity_logs`) using a PostgreSQL advisory lock (`pg_advisory_xact_lock`) and seeds the 26,280-row synthetic sample dataset if empty via `COPY ... FROM STDIN`.
 
-### Backend & SQLite Hosting Considerations
-- **Serverless SQLite Behavior**: Because Vercel serverless filesystems are read-only outside `/tmp`, `demandcast-api` initializes SQLite at `/tmp/demandcast.db` and loads the bundled 26,280-row synthetic sample dataset on cold start. Uploaded CSV datasets persist within a warm instance's `/tmp` storage, but reset across cold starts or separate serverless instances.
-- **Permanent Multi-Instance Persistence**: For long-term retention of user-uploaded CSVs across restarts and horizontal instances, host `backend/` on **Render**, **Railway**, **Fly.io**, or a containerized VM with a mounted persistent disk for `DEMANDCAST_DB_PATH`, or swap `backend/app/database.py` to managed PostgreSQL.
+### Database Setup & Storage Persistence
+- **Production (PostgreSQL)**: When `DATABASE_URL` (or `POSTGRES_URL`) is present, all uploaded CSV datasets, active snapshot switches, and audit logs are stored durably in PostgreSQL and survive serverless cold starts and multi-instance scaling.
+- **Local Development & Offline Tests (SQLite)**: When `DATABASE_URL` is unset locally, `backend/app/database.py` falls back to SQLite at `DEMANDCAST_DB_PATH` (`./demandcast.db`), allowing offline development and isolated `pytest` runs with zero external dependencies.
 - **CORS**: Keep `DEMANDCAST_CORS_ORIGINS` configured with your production frontend URL(s).
 
 ---
