@@ -1,3 +1,13 @@
+export type DatabaseProvider = "postgresql" | "sqlite";
+
+export interface HealthResponse {
+  status: string;
+  service: string;
+  database?: DatabaseProvider;
+  prophet_available: boolean;
+  active_dataset: string | null;
+}
+
 export interface DatasetMeta {
   id: number;
   name: string;

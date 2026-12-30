@@ -9,17 +9,22 @@ import {
 import { ErrorBanner, LoadingState } from "../components/StatusStates";
 import { apiFetch, ApiError } from "../config/api";
 import type {
+  DatabaseProvider,
   DatasetPreviewResponse,
   DatasetsListResponse,
   UploadResponse,
 } from "../types/api";
+import { getDatabaseLabels } from "../utils/database";
 import { formatCurrency, formatNumber } from "../utils/format";
 
 export function DatasetManagementPage({
   onDatasetChanged,
+  databaseProvider,
 }: {
   onDatasetChanged: () => void;
+  databaseProvider?: DatabaseProvider | null;
 }) {
+  const dbLabels = getDatabaseLabels(databaseProvider);
   const [datasetsInfo, setDatasetsInfo] = useState<DatasetsListResponse | null>(null);
   const [preview, setPreview] = useState<DatasetPreviewResponse | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -121,7 +126,13 @@ export function DatasetManagementPage({
     }
   };
 
-  if (loading) return <LoadingState label="Loading SQLite dataset registry and preview..." />;
+  if (loading) {
+    return (
+      <LoadingState
+        label={`Loading ${dbLabels.providerName} dataset registry and preview...`}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -237,7 +248,7 @@ export function DatasetManagementPage({
             <h2 className="text-base font-semibold text-slate-900">Stored Datasets</h2>
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Persisted locally in SQLite. Switch active snapshot anytime.
+            {dbLabels.snapshotDescription}
           </p>
 
           <div className="mt-4 max-h-60 space-y-2.5 overflow-y-auto">

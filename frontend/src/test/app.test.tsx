@@ -299,7 +299,7 @@ describe("DemandCast Branding & Pages", () => {
 
     render(
       <MemoryRouter>
-        <DashboardPage />
+        <DashboardPage databaseProvider="postgresql" />
       </MemoryRouter>
     );
 
@@ -308,6 +308,55 @@ describe("DemandCast Branding & Pages", () => {
     });
     expect(screen.getByText("15,400")).toBeInTheDocument();
     expect(screen.getByText(/Wireless Noise-Canceling Headphones/i)).toBeInTheDocument();
+    expect(screen.getByText("Audit trail persisted in PostgreSQL")).toBeInTheDocument();
+  });
+
+  it("renders dynamic SQLite and fallback database labels on DashboardPage and DatasetManagementPage", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/dashboard")) {
+        return { ok: true, json: async () => MOCK_DASHBOARD } as Response;
+      }
+      if (url.includes("/api/datasets/preview")) {
+        return {
+          ok: true,
+          json: async () => ({ has_data: true, total_rows: 1, preview_count: 1, rows: [] }),
+        } as Response;
+      }
+      return {
+        ok: true,
+        json: async () => ({ active_dataset: null, datasets: [], sample_available: true }),
+      } as Response;
+    });
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <DashboardPage databaseProvider="sqlite" />
+      </MemoryRouter>
+    );
+    await waitFor(() => {
+      expect(screen.getByText("Audit trail persisted in SQLite")).toBeInTheDocument();
+    });
+    unmount();
+
+    const { unmount: unmountFallback } = render(
+      <MemoryRouter>
+        <DashboardPage databaseProvider={null} />
+      </MemoryRouter>
+    );
+    await waitFor(() => {
+      expect(screen.getByText("Audit trail persisted in active database")).toBeInTheDocument();
+    });
+    unmountFallback();
+
+    render(
+      <DatasetManagementPage onDatasetChanged={vi.fn()} databaseProvider="postgresql" />
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByText("Persisted in PostgreSQL. Switch active snapshot anytime.")
+      ).toBeInTheDocument();
+    });
   });
 
   it("updates DemandForecastPage when user selects a different horizon", async () => {

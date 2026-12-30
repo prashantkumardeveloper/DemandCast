@@ -25,10 +25,16 @@ import {
 import { KpiCard } from "../components/KpiCard";
 import { EmptyState, ErrorBanner, LoadingState } from "../components/StatusStates";
 import { apiFetch, ApiError } from "../config/api";
-import type { DashboardResponse } from "../types/api";
+import type { DashboardResponse, DatabaseProvider } from "../types/api";
+import { getDatabaseLabels } from "../utils/database";
 import { formatCurrency, formatNumber, formatPercent } from "../utils/format";
 
-export function DashboardPage() {
+export function DashboardPage({
+  databaseProvider,
+}: {
+  databaseProvider?: DatabaseProvider | null;
+}) {
+  const dbLabels = getDatabaseLabels(databaseProvider);
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -272,7 +278,7 @@ export function DashboardPage() {
         {/* Recent Activity */}
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">Recent Activity</h2>
-          <p className="mb-4 text-xs text-slate-500">Audit trail persisted in SQLite</p>
+          <p className="mb-4 text-xs text-slate-500">{dbLabels.auditLabel}</p>
           <div className="space-y-3">
             {(data.recent_activity ?? []).slice(0, 6).map((act) => (
               <div

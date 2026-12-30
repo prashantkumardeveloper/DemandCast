@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 import { ContactSupportSection } from "../components/ContactSupportSection";
 import { SITE_CONFIG } from "../config/site";
-import type { DatasetMeta } from "../types/api";
+import type { DatabaseProvider, DatasetMeta } from "../types/api";
+import { getDatabaseLabels } from "../utils/database";
 
 const CAPABILITIES = [
   {
@@ -66,7 +67,14 @@ const CAPABILITIES = [
   },
 ];
 
-export function HomePage({ activeDataset }: { activeDataset?: DatasetMeta }) {
+export function HomePage({
+  activeDataset,
+  databaseProvider,
+}: {
+  activeDataset?: DatasetMeta;
+  databaseProvider?: DatabaseProvider | null;
+}) {
+  const dbLabels = getDatabaseLabels(databaseProvider);
   return (
     <div className="space-y-8">
       {/* Hero */}
@@ -163,7 +171,9 @@ export function HomePage({ activeDataset }: { activeDataset?: DatasetMeta }) {
                     {cap.title}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                    {cap.description}
+                    {cap.to === "/datasets"
+                      ? `Upload custom retail CSVs, inspect schema validation errors, handle missing values, and switch ${dbLabels.providerName} snapshots.`
+                      : cap.description}
                   </p>
                 </div>
                 <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-600">
