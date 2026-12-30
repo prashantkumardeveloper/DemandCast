@@ -39,6 +39,7 @@ from app.validation import (
 
 
 def _ensure_sample_loaded_if_empty() -> None:
+    init_db()
     if get_active_dataset_meta() is not None:
         return
     if not SAMPLE_DATASET_PATH.exists():
@@ -65,7 +66,6 @@ def _ensure_sample_loaded_if_empty() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    init_db()
     _ensure_sample_loaded_if_empty()
     yield
 
@@ -93,8 +93,24 @@ class ForecastRequest(BaseModel):
     model_preference: ModelPreference = Field(default="auto")
 
 
+def _load_sales_or_init():
+    _ensure_sample_loaded_if_empty()
+    return load_active_sales_df()
+
+
+@app.get("/")
+def root() -> dict:
+    return {
+        "service": "DemandCast API",
+        "status": "ok",
+        "health": "/api/health",
+        "docs": "/docs",
+    }
+
+
 @app.get("/api/health")
 def health_check() -> dict:
+    _ensure_sample_loaded_if_empty()
     meta = get_active_dataset_meta()
     return {
         "status": "ok",
@@ -106,7 +122,7 @@ def health_check() -> dict:
 
 @app.get("/api/filters")
 def get_filters() -> dict:
-    meta, df = load_active_sales_df()
+    meta, df = _load_sales_or_init()
     if df.empty or meta is None:
         return {"has_data": False, "categories": [], "products": []}
     categories = sorted(df["category"].unique().tolist())
@@ -133,14 +149,14 @@ def get_filters() -> dict:
 
 @app.get("/api/dashboard")
 def get_dashboard() -> dict:
-    _, df = load_active_sales_df()
+    _, df = _load_sales_or_init()
     activity = get_recent_activity(limit=10)
     return build_dashboard_payload(df, activity)
 
 
 @app.post("/api/forecast")
 def run_forecast(req: ForecastRequest) -> dict:
-    _, df = load_active_sales_df()
+    _, df = _load_sales_or_init()
     if df.empty:
         raise HTTPException(status_code=404, detail="No active dataset loaded.")
     try:
@@ -183,7 +199,7 @@ def get_analytics(
     category: str = Query(default="ALL"),
     product_id: str = Query(default="ALL"),
 ) -> dict:
-    _, df = load_active_sales_df()
+    _, df = _load_sales_or_init()
     return build_analytics_payload(
         df=df,
         granularity=granularity,
@@ -199,7 +215,7 @@ def get_inventory(
     review_period_days: int = Query(default=30, ge=7, le=90),
     overstock_days_threshold: int = Query(default=45, ge=15, le=180),
 ) -> dict:
-    _, df = load_active_sales_df()
+    _, df = _load_sales_or_init()
     return build_inventory_payload(
         df=df,
         lead_time_days=lead_time_days,
@@ -214,7 +230,7 @@ def get_model_performance(
     product_id: str = Query(default="ALL"),
     category: str = Query(default="ALL"),
 ) -> dict:
-    _, df = load_active_sales_df()
+    _, df = _load_sales_or_init()
     if df.empty:
         return {"has_data": False}
     try:
@@ -256,6 +272,7 @@ def get_model_performance(
 
 @app.get("/api/datasets")
 def get_datasets() -> dict:
+    _ensure_sample_loaded_if_empty()
     datasets = list_datasets()
     active = get_active_dataset_meta()
     return {
@@ -267,7 +284,7 @@ def get_datasets() -> dict:
 
 @app.get("/api/datasets/preview")
 def preview_active_dataset(limit: int = Query(default=50, ge=5, le=250)) -> dict:
-    meta, df = load_active_sales_df()
+    meta, df = _load_sales_or_init()
     if meta is None or df.empty:
         return {"has_data": False, "rows": []}
     sample_rows = df.tail(limit).iloc[::-1].to_dict(orient="records")
