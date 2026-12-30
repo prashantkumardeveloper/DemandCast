@@ -4,6 +4,9 @@
 
 # DemandCast — AI-Powered Retail Sales & Demand Forecasting Platform
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-4F46E5?style=for-the-badge&logo=vercel&logoColor=white)](https://demandcast-orpin.vercel.app)
+[![Backend API](https://img.shields.io/badge/Backend_API-FastAPI_on_Vercel-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://demandcast-api.vercel.app/api/health)
+
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=black)](https://react.dev/)
@@ -16,8 +19,21 @@
 
 ---
 
+## Live Demo
+
+[![Vercel Production](https://img.shields.io/badge/Deployed_on-Vercel-000000?logo=vercel&logoColor=white)](https://demandcast-orpin.vercel.app)
+
+- **Live Frontend Application**: [https://demandcast-orpin.vercel.app](https://demandcast-orpin.vercel.app)
+- **Production Backend API**: [https://demandcast-api.vercel.app](https://demandcast-api.vercel.app)
+- **API Health Check**: [https://demandcast-api.vercel.app/api/health](https://demandcast-api.vercel.app/api/health)
+
+> **Architecture Note**: The React + Vite frontend (`demandcast`) and the Python + FastAPI forecasting engine (`demandcast-api`) are deployed as **two separate Vercel projects** from this monorepo (`frontend/` and `backend/`). On serverless cold starts, the backend automatically initializes the 26,280-row synthetic retail dataset into `/tmp/demandcast.db` (ephemeral per warm instance; see [Production Deployment & Backend Hosting](#vercel-deployment-readiness--backend-hosting) for permanent storage options).
+
+---
+
 ## Table of Contents
 
+- [Live Demo](#live-demo)
 - [Project Overview & Problem Statement](#project-overview--problem-statement)
 - [Key Features](#key-features)
 - [Application Screenshots](#application-screenshots)
@@ -295,19 +311,14 @@ npm run build
 
 ## Vercel Deployment Readiness & Backend Hosting
 
-> **Note**: This repository is prepared for deployment without requiring code changes, though live deployment has **not** been executed.
-
-### Deploying the Frontend on Vercel
-1. Connect this GitHub repository to Vercel and set the **Root Directory** to `frontend`.
-2. Framework Preset: **Vite** (`npm run build`, output directory `dist`).
-3. `frontend/vercel.json` is already configured with SPA rewrites so client routes (`/dashboard`, `/forecast`, etc.) resolve cleanly.
-4. Set the Vercel environment variable `VITE_API_BASE_URL` to your hosted FastAPI backend URL.
+### Production Architecture (Live on Vercel)
+- **Frontend (`demandcast`)**: Deployed from `frontend/` using the **Vite** framework preset (`npm run build` -> `dist/`), with `frontend/vercel.json` handling SPA client-side route rewrites and `VITE_API_BASE_URL` pointing to `https://demandcast-api.vercel.app`.
+- **Backend (`demandcast-api`)**: Deployed from `backend/` using Vercel's **FastAPI** Python runtime (`backend/vercel.json`), with `DEMANDCAST_CORS_ORIGINS` restricted to the production frontend origins and `DEMANDCAST_DB_PATH=/tmp/demandcast.db`.
 
 ### Backend & SQLite Hosting Considerations
-- **Why Separate Backend Hosting is Recommended**: Vercel serverless functions are stateless with ephemeral filesystems, which makes them unsuitable for persistent SQLite writes and heavy scientific Python runtimes (`statsmodels`, `scikit-learn`).
-- **Recommended Backend Hosts**: Deploy `backend/` on **Render**, **Railway**, **Fly.io**, or a containerized VM (`uvicorn app.main:app --host 0.0.0.0 --port $PORT`).
-- **Database Persistence**: Mount a persistent volume for `DEMANDCAST_DB_PATH` when using SQLite in production, or swap the connection layer in `backend/app/database.py` to managed PostgreSQL for multi-instance horizontal scaling.
-- **CORS**: Update `DEMANDCAST_CORS_ORIGINS` on the backend to include your production Vercel domain.
+- **Serverless SQLite Behavior**: Because Vercel serverless filesystems are read-only outside `/tmp`, `demandcast-api` initializes SQLite at `/tmp/demandcast.db` and loads the bundled 26,280-row synthetic sample dataset on cold start. Uploaded CSV datasets persist within a warm instance's `/tmp` storage, but reset across cold starts or separate serverless instances.
+- **Permanent Multi-Instance Persistence**: For long-term retention of user-uploaded CSVs across restarts and horizontal instances, host `backend/` on **Render**, **Railway**, **Fly.io**, or a containerized VM with a mounted persistent disk for `DEMANDCAST_DB_PATH`, or swap `backend/app/database.py` to managed PostgreSQL.
+- **CORS**: Keep `DEMANDCAST_CORS_ORIGINS` configured with your production frontend URL(s).
 
 ---
 
